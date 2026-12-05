@@ -10,7 +10,7 @@ use strata_ui::{
 use crate::APP_NAME;
 use crate::options::STYLES;
 use crate::pages::{self, Page, Pages};
-use crate::ui::{GAP, body, caption, percent, title};
+use crate::ui::{GAP, body, caption, heading, percent, title};
 
 /// The size the window opens with, in logical px.
 const WINDOW_SIZE: [f32; 2] = [1100.0, 720.0];
@@ -81,7 +81,8 @@ impl Gallery {
                 column()
                     .px(prop::PADDING_LEFT, GAP)
                     .px(prop::GAP_ROW, 2.0)
-                    .child(title(APP_NAME))
+                    // level 2: the page title is the window's only level-1 heading
+                    .child(heading(APP_NAME, 2))
                     .child(caption("Standard widgets of Strata")),
             )
             .child(navigation)
@@ -212,7 +213,9 @@ impl Application for Gallery {
         Some(self.style)
     }
 
-    /// `Auto` while no mode is picked: the core follows the system's color scheme itself.
+    /// `Auto` while no mode is picked: the core resolves it with the color scheme
+    /// `SYSTEM_SETTINGS` reports. For now the core reports a fixed light scheme (strata
+    /// `docs/implementation-status.md`, spec 22.2 step 3), so `Auto` shows light.
     fn theme_mode(&self) -> Option<ThemeMode> {
         Some(match self.dark {
             None => ThemeMode::Auto,
@@ -230,7 +233,78 @@ impl Application for Gallery {
 mod tests {
     use super::{Gallery, Msg};
     use crate::pages::Page;
-    use strata_ui::{Application, Style, ThemeMode};
+    use strata_ui::ids::{contrast, event_type};
+    use strata_ui::{App, Application, Event, Style, SystemSettings, ThemeMode};
+
+    fn settings(dark: bool) -> SystemSettings {
+        SystemSettings {
+            dark,
+            accent: [0.0, 0.47, 0.84, 1.0],
+            highlight: [0.0, 0.47, 0.84, 0.35],
+            contrast: contrast::NORMAL,
+            reduce_motion: false,
+            reduce_transparency: false,
+            text_scale: 1.0,
+            caret_blink_ms: 530,
+            double_click_ms: 500,
+            double_click_distance: 4.0,
+            overlay_scrollbars: false,
+            locale: "en-US".to_owned(),
+            ui_font_family: "Inter".to_owned(),
+            ui_font_size: 14.0,
+        }
+    }
+
+    /// Feeds `settings` through `on_system_settings` into `update`, as `App` does.
+    fn hear(gallery: &mut Gallery, settings: &SystemSettings) {
+        let msg = gallery.on_system_settings(settings);
+        gallery.update(msg.expect("the gallery listens to SYSTEM_SETTINGS"));
+    }
+
+    #[test]
+    fn the_switch_shows_the_reported_scheme_until_a_mode_is_picked() {
+        let mut gallery = Gallery::new(Page::Buttons, Style::StrataStandard, None);
+        hear(&mut gallery, &settings(true));
+        assert!(gallery.is_dark(), "a dark scheme is shown");
+        assert_eq!(gallery.theme_mode(), Some(ThemeMode::Auto));
+        hear(&mut gallery, &settings(false));
+        assert!(!gallery.is_dark(), "a light scheme is shown");
+        gallery.update(Msg::Dark(true));
+        hear(&mut gallery, &settings(false));
+        assert!(
+            gallery.is_dark(),
+            "a picked mode wins over the reported scheme"
+        );
+    }
+
+    /// A `SYSTEM_SETTINGS` event dispatched to the app reaches the model: the 100-byte
+    /// structure of spec 04.4 with color scheme dark (1) in its first word.
+    #[test]
+    fn a_dispatched_system_settings_event_reaches_the_model() {
+        let model = Gallery::new(Page::Buttons, Style::StrataStandard, None);
+        let mut app = App::new(crate::APP_ID, crate::APP_NAME, true, model).expect("headless app");
+        for _ in 0..4 {
+            app.step(0).expect("a frame");
+        }
+        assert!(!app.model().system_dark, "the core reports light");
+        let mut data = vec![0u8; 100];
+        data[0..4].copy_from_slice(&1u32.to_le_bytes());
+        let event = Event {
+            ty: event_type::SYSTEM_SETTINGS,
+            sub: 0,
+            node: 0xFFFF_FFFF,
+            a: 0,
+            b: 0,
+            v: [0; 4],
+            data: Some(data),
+        };
+        app.dispatch(vec![event]).expect("dispatch");
+        assert!(
+            app.model().system_dark,
+            "the dispatched dark scheme is heard"
+        );
+        assert!(app.model().is_dark());
+    }
 
     #[test]
     fn navigation_and_pickers_change_the_model() {

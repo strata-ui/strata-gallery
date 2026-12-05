@@ -71,8 +71,9 @@ fn main() -> Result<(), GalleryError> {
         options.dark,
     );
     // `App::new` renders the first view, so the window exists before `run` waits for events.
-    // `SYSTEM_SETTINGS` arrives once after startup and on every change: the dark switch
-    // follows the system until it is flipped (`Gallery::on_system_settings`).
+    // `SYSTEM_SETTINGS` arrives once after startup and on every change: until it is flipped,
+    // the dark switch shows the scheme it reports (`Gallery::on_system_settings`). The core
+    // reports a fixed light scheme for now (strata `docs/implementation-status.md`).
     let mut app = App::new(APP_ID, APP_NAME, false, model)?;
     app.run()?;
     Ok(())

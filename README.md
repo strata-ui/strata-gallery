@@ -23,9 +23,9 @@ The gallery is built with the Rust binding (`strata-ui`). It is also a test of t
 cargo run --release -p strata-gallery -- --page lists --style material-3 --mode dark
 ```
 
-Without `--mode` the gallery follows the system's color scheme until you flip the dark switch.
+Without `--mode` the gallery uses the `auto` mode until you flip the dark switch: it shows the color scheme that `SYSTEM_SETTINGS` reports. For now the core reports a fixed light scheme (strata `docs/implementation-status.md`, spec 22.2 step 3), so the gallery starts light even when the system is dark.
 
-On Windows a release build is a GUI program without a console: a command line error goes to stderr only when it is redirected. A debug build (`cargo run -p strata-gallery -- ...`) keeps the console.
+On Windows a release build is a GUI program without a console: `cmd` does not wait for it, and its output and errors (also those of `--headless-check` and of a failed startup) are lost unless stdout and stderr are redirected. Run `--headless-check` from a debug build (`cargo run -p strata-gallery -- --headless-check`), or redirect the output and wait for the exit code (`start /wait strata-gallery.exe --headless-check 2> check.txt`).
 
 ## Needs in strata-ui
 
@@ -35,6 +35,7 @@ The gallery uses only the public API of `strata-ui`. What it lacks is left out h
 - **Rich text and font families.** No helper for `rich_text` or `font_family`.
 - **Timers.** No timer or animation-frame API, so the progress bar is settable instead of animated.
 - **Accessible names for `NumberField` and `SearchField`.** No `label` parameter; the gallery shows a visible label next to the number fields.
+- **Typed `Text` variant and tone.** `strata_ui::text` takes `variant`, `tone` and `level` as untyped string parameters; a misspelled value falls back to body text without an error. The gallery sets them on `Text` only in `gallery/src/ui.rs`.
 - **Selectable list item.** Virtual list rows are plain boxes made focusable and activatable by the gallery; a `ListItem` widget with roving focus would give arrow-key navigation.
 
 ## Screenshots

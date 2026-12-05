@@ -17,13 +17,18 @@ pub(crate) fn heading<M: 'static>(s: &str, level: u8) -> Element<M> {
 }
 
 /// A heading of `level` in `variant` of the type scale (`title`, `heading`).
+///
+/// `strata-ui` has no typed variant yet, so `variant` and `level` are the `Text` template's
+/// string parameters (README, "Needs in strata-ui"). The gallery maps level to variant one step
+/// smaller than `strata_ui::heading` (level 1 in `type/title`, 2 in `type/heading`): a page
+/// title sits in the header bar next to the style picker, where `type/display` is too large.
 fn heading_in<M: 'static>(s: &str, level: u32, variant: &str) -> Element<M> {
     strata_ui::text(s)
         .param("variant", variant)
         .param("level", level)
 }
 
-/// The title of a page or of the app: level 1 in `type/title`.
+/// The title of a page, the only level-1 heading of the window: level 1 in `type/title`.
 pub(crate) fn title<M: 'static>(s: &str) -> Element<M> {
     heading_in(s, 1, "title")
 }
