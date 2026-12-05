@@ -137,6 +137,9 @@ impl Gallery {
             .f32(prop::FLEX_GROW, 1.0)
             .f32(prop::FLEX_SHRINK, 1.0)
             .px(prop::MIN_HEIGHT, 0.0)
+            // a scroll node is a flex row whose children stretch to its height; the page keeps
+            // its own height, which is what there is to scroll
+            .u32(prop::ALIGN_ITEMS, align_items::START)
             .u32(prop::ROLE, role::MAIN)
             .child(page)
     }
