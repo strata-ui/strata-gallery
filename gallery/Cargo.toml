@@ -1,0 +1,20 @@
+[package]
+name = "strata-gallery"
+description = "Showcase app of the Strata standard widgets and official styles."
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "strata-gallery"
+path = "src/main.rs"
+
+[dependencies]
+# Layer 2 of the Rust binding. Pinned by commit until the first release of strata (AGENTS.md,
+# "Dependency on strata"); the pin moves forward in its own merge request.
+strata-ui = { git = "https://code.moddingforge.com/strata/strata.git", rev = "ba5b57f98b8fac730d0858ac62644e22b6a2e37b" }
+
+[lints]
+workspace = true

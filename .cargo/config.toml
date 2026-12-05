@@ -1,0 +1,4 @@
+# The strata repository is private: Cargo fetches git dependencies with the git command line,
+# so the user's git credentials apply.
+[net]
+git-fetch-with-cli = true
