@@ -1,6 +1,6 @@
 //! Lists: a virtual list of 10,000 rows and a navigation list of mail folders.
 
-use strata_ui::ids::{align_items, event_type, justify_content, prop, role};
+use strata_ui::ids::{align_items, event_type, focusable, justify_content, prop, role};
 use strata_ui::widgets::{badge, navigation_list, tab, virtual_list};
 use strata_ui::{Element, row};
 
@@ -65,7 +65,10 @@ impl State {
             .on(event_type::VISIBLE_RANGE, |e| Some(Msg::Range(e.a, e.b)))
             .children(rows);
         let selected = self.selected.map_or_else(
-            || "Click a row to select it.".to_owned(),
+            || {
+                "Click a row, or reach it with Tab and press Enter or Space, to select it."
+                    .to_owned()
+            },
             |i| format!("Selected: {}", row_name(i)),
         );
         let list = stack()
@@ -121,7 +124,7 @@ fn row_name(i: u32) -> String {
 }
 
 /// Row `i` of the virtual list, keyed by its index so scrolling moves nodes instead of
-/// rebuilding them.
+/// rebuilding them. A click, and Enter or Space on the focused row, select it (`ACTIVATE`).
 fn list_row(i: u32, selected: bool) -> Element<Msg> {
     let size = match i % 3 {
         0 => "12 KB",
@@ -137,7 +140,9 @@ fn list_row(i: u32, selected: bool) -> Element<Msg> {
         .u32(prop::JUSTIFY_CONTENT, justify_content::SPACE_BETWEEN)
         .u32(prop::ROLE, role::LIST_ITEM)
         .flag(prop::SELECTED, selected)
-        .on(event_type::CLICK, move |_| Some(Msg::Select(i)))
+        .u32(prop::FOCUSABLE, focusable::TAB)
+        .flag(prop::ACTIVATABLE, true)
+        .on_activate(Msg::Select(i))
         .child(body(&row_name(i)))
         .child(if selected {
             badge("Selected").param("tone", "accent")

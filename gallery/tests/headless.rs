@@ -1,5 +1,5 @@
-//! The gallery opens every page in every style and mode without an error from the core. One
-//! process per style, so the styles are checked in parallel.
+//! The gallery opens every page in every style and mode without a warning or error from the
+//! core. One process per style, so the styles are checked in parallel.
 #![expect(
     clippy::expect_used,
     reason = "tests fail loudly on an unexpected error"
@@ -45,7 +45,7 @@ fn every_page_opens_in_fusion() {
 }
 
 #[test]
-fn the_command_line_narrows_the_check_and_rejects_unknown_values() {
+fn a_narrowed_check_passes_and_unknown_values_are_rejected() {
     let out = gallery(&["--headless-check", "--page", "lists", "--mode", "dark"]);
     assert!(
         out.status.success(),

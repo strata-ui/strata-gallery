@@ -7,12 +7,12 @@ mod check;
 mod gallery;
 mod options;
 mod pages;
-mod theme;
 mod ui;
 
 use std::fmt;
 
-use strata_ui::App;
+use strata_ui::ids::{color_scheme, query_kind};
+use strata_ui::{App, Application};
 
 use crate::gallery::Gallery;
 use crate::options::Options;
@@ -65,11 +65,32 @@ fn main() -> Result<(), GalleryError> {
     let model = Gallery::new(
         options.page.unwrap_or_default(),
         options.style.unwrap_or_default(),
-        options.dark.unwrap_or(false),
+        options.dark,
     );
+    // `App::new` renders the first view, so the window exists before `run` waits for events
     let mut app = App::new(APP_ID, APP_NAME, false, model)?;
-    theme::install(&mut app);
-    app.model_mut().ready = true;
+    let dark = system_dark(&mut app)?;
+    app.model_mut().system_dark = dark;
+    // `run` blocks until an event; the switch shows the system's mode before that
+    app.render()?;
     app.run()?;
     Ok(())
+}
+
+/// The system's color scheme is dark (query `system_settings`; spec 04.4: `SystemSettings`
+/// starts with the `ColorScheme`).
+///
+/// # Errors
+///
+/// What [`App::query`] and [`App::wait`] report.
+fn system_dark<A: Application>(app: &mut App<A>) -> Result<bool, GalleryError> {
+    let query = app.query(query_kind::SYSTEM_SETTINGS, 0, [0; 4])?;
+    let answer = app.wait(&query)?;
+    let scheme = answer
+        .data
+        .as_deref()
+        .and_then(|data| data.get(..4))
+        .and_then(|word| <[u8; 4]>::try_from(word).ok())
+        .map(u32::from_le_bytes);
+    Ok(scheme == Some(color_scheme::DARK))
 }

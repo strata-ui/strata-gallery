@@ -77,7 +77,7 @@ impl Page {
             Self::Containers => "Cards, collapsibles, tabs, dividers and splitters group content.",
             Self::Overlays => "Tooltips, popovers and dialogs float above the window.",
             Self::Lists => "A virtual list shows 10,000 rows; a navigation list picks one entry.",
-            Self::Typography => "The type scale of the active style, from display to caption.",
+            Self::Typography => "Headings, body text and captions.",
         }
     }
 }

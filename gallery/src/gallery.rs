@@ -8,8 +8,7 @@ use strata_ui::{Application, Element, PropValue, Style, ThemeMode, column, row, 
 use crate::APP_NAME;
 use crate::options::STYLES;
 use crate::pages::{self, Page, Pages};
-use crate::theme::{self, Text};
-use crate::ui::{GAP, body, caption, percent, title};
+use crate::ui::{GAP, body, caption, heading, percent, title};
 
 /// The size the window opens with, in logical px.
 const WINDOW_SIZE: [f32; 2] = [1100.0, 720.0];
@@ -35,22 +34,29 @@ pub(crate) enum Msg {
 pub(crate) struct Gallery {
     pub(crate) page: Page,
     pub(crate) style: Style,
-    pub(crate) dark: bool,
-    /// The gallery's templates are registered ([`theme::install`]); until then the view is
-    /// empty.
-    pub(crate) ready: bool,
+    /// `Some(true)` for dark, `Some(false)` for light; `None` follows the system until the
+    /// switch or `--mode` picks a mode.
+    pub(crate) dark: Option<bool>,
+    /// The system's color scheme is dark (`SYSTEM_SETTINGS`); the switch shows it while
+    /// `dark` is `None`.
+    pub(crate) system_dark: bool,
     pages: Pages,
 }
 
 impl Gallery {
-    pub(crate) fn new(page: Page, style: Style, dark: bool) -> Self {
+    pub(crate) fn new(page: Page, style: Style, dark: Option<bool>) -> Self {
         Self {
             page,
             style,
             dark,
-            ready: false,
+            system_dark: false,
             pages: Pages::default(),
         }
+    }
+
+    /// The mode shown: the one picked, or the system's.
+    fn is_dark(&self) -> bool {
+        self.dark.unwrap_or(self.system_dark)
     }
 
     fn sidebar(&self) -> Element<Msg> {
@@ -70,7 +76,7 @@ impl Gallery {
                 column()
                     .px(prop::PADDING_LEFT, GAP)
                     .px(prop::GAP_ROW, 2.0)
-                    .child(theme::text(Text::Heading, APP_NAME))
+                    .child(heading(APP_NAME, 2, 18.0))
                     .child(caption("Standard widgets of Strata")),
             )
             .child(navigation)
@@ -104,7 +110,7 @@ impl Gallery {
                     .u32(prop::ALIGN_ITEMS, align_items::CENTER)
                     .f32(prop::FLEX_SHRINK, 0.0)
                     .child(styles)
-                    .child(switch("Dark", self.dark).on_toggle(Msg::Dark)),
+                    .child(switch("Dark", self.is_dark()).on_toggle(Msg::Dark)),
             )
     }
 
@@ -130,7 +136,12 @@ impl Gallery {
     }
 
     fn status(&self) -> Element<Msg> {
-        let mode = if self.dark { "dark" } else { "light" };
+        let mode = match self.dark {
+            Some(true) => "dark",
+            Some(false) => "light",
+            None if self.system_dark => "dark (system)",
+            None => "light (system)",
+        };
         status_bar()
             .child(body(&format!("{}, {mode}", self.style.name())))
             .slot(
@@ -162,15 +173,12 @@ impl Application for Gallery {
                     self.style = *style;
                 }
             }
-            Msg::Dark(on) => self.dark = on,
+            Msg::Dark(on) => self.dark = Some(on),
             Msg::Page(msg) => self.pages.update(msg),
         }
     }
 
     fn view(&self) -> Vec<Element<Msg>> {
-        if !self.ready {
-            return Vec::new();
-        }
         let main = column()
             .f32(prop::FLEX_GROW, 1.0)
             .f32(prop::FLEX_SHRINK, 1.0)
@@ -179,7 +187,9 @@ impl Application for Gallery {
             .child(divider())
             .child(self.content())
             .child(self.status());
-        let canvas = Element::widget(theme::CANVAS)
+        let canvas = row()
+            .set(prop::WIDTH, percent(100.0))
+            .set(prop::HEIGHT, percent(100.0))
             .child(self.sidebar())
             .child(divider().param("orientation", "vertical"))
             .child(main);
@@ -197,10 +207,12 @@ impl Application for Gallery {
     }
 
     fn theme_mode(&self) -> Option<ThemeMode> {
-        Some(if self.dark {
-            ThemeMode::Dark
-        } else {
-            ThemeMode::Light
+        self.dark.map(|dark| {
+            if dark {
+                ThemeMode::Dark
+            } else {
+                ThemeMode::Light
+            }
         })
     }
 }
@@ -209,24 +221,28 @@ impl Application for Gallery {
 mod tests {
     use super::{Gallery, Msg};
     use crate::pages::Page;
-    use strata_ui::{Application, Style};
+    use strata_ui::{Application, Style, ThemeMode};
 
     #[test]
     fn navigation_and_pickers_change_the_model() {
-        let mut gallery = Gallery::new(Page::Buttons, Style::StrataStandard, false);
+        let mut gallery = Gallery::new(Page::Buttons, Style::StrataStandard, None);
+        assert_eq!(
+            gallery.theme_mode(),
+            None,
+            "follows the system until a mode is picked"
+        );
         gallery.update(Msg::Navigate("lists".into()));
         gallery.update(Msg::Style("Fusion".into()));
         gallery.update(Msg::Dark(true));
         assert_eq!(gallery.page, Page::Lists);
         assert_eq!(gallery.style, Style::Fusion);
-        assert!(gallery.dark);
+        assert_eq!(gallery.dark, Some(true));
+        assert_eq!(gallery.theme_mode(), Some(ThemeMode::Dark));
         // unknown values change nothing
         gallery.update(Msg::Navigate("nope".into()));
         gallery.update(Msg::Style("System".into()));
         assert_eq!(gallery.page, Page::Lists);
         assert_eq!(gallery.style, Style::Fusion);
-        assert!(gallery.view().is_empty());
-        gallery.ready = true;
         assert_eq!(gallery.view().len(), 1);
     }
 }

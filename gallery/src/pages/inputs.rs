@@ -5,7 +5,7 @@ use strata_ui::Element;
 use strata_ui::ids::input_kind;
 use strata_ui::widgets::{number_field, search_field, text_area, text_field};
 
-use crate::ui::{body, caption, line, section, stack};
+use crate::ui::{body, caption, labeled, line, section, stack};
 
 /// What the search field searches.
 const WIDGETS: [&str; 16] = [
@@ -147,19 +147,21 @@ impl State {
         let numbers = stack()
             .child(
                 line()
-                    .child(
+                    .child(labeled(
+                        "Quantity",
                         number_field(self.quantity)
                             .param("min", 0.0)
                             .param("max", 99.0)
                             .on_value(Msg::Quantity),
-                    )
-                    .child(
+                    ))
+                    .child(labeled(
+                        "Price",
                         number_field(self.price)
                             .param("min", 0.0)
                             .param("step", 0.5)
                             .param("decimals", 2u32)
                             .on_value(Msg::Price),
-                    ),
+                    )),
             )
             .child(body(&format!(
                 "{} x {:.2} = {total:.2}",
