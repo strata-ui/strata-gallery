@@ -3,6 +3,10 @@
 //!
 //! `strata-gallery [--page <name>] [--style <style>] [--mode <light|dark>] [--headless-check]`
 
+// A release build on Windows is a GUI program: no console window opens next to the gallery.
+// Debug builds keep the console for their messages.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod check;
 mod gallery;
 mod options;
@@ -11,8 +15,7 @@ mod ui;
 
 use std::fmt;
 
-use strata_ui::ids::{color_scheme, query_kind};
-use strata_ui::{App, Application};
+use strata_ui::App;
 
 use crate::gallery::Gallery;
 use crate::options::Options;
@@ -67,30 +70,10 @@ fn main() -> Result<(), GalleryError> {
         options.style.unwrap_or_default(),
         options.dark,
     );
-    // `App::new` renders the first view, so the window exists before `run` waits for events
+    // `App::new` renders the first view, so the window exists before `run` waits for events.
+    // `SYSTEM_SETTINGS` arrives once after startup and on every change: the dark switch
+    // follows the system until it is flipped (`Gallery::on_system_settings`).
     let mut app = App::new(APP_ID, APP_NAME, false, model)?;
-    let dark = system_dark(&mut app)?;
-    app.model_mut().system_dark = dark;
-    // `run` blocks until an event; the switch shows the system's mode before that
-    app.render()?;
     app.run()?;
     Ok(())
-}
-
-/// The system's color scheme is dark (query `system_settings`; spec 04.4: `SystemSettings`
-/// starts with the `ColorScheme`).
-///
-/// # Errors
-///
-/// What [`App::query`] and [`App::wait`] report.
-fn system_dark<A: Application>(app: &mut App<A>) -> Result<bool, GalleryError> {
-    let query = app.query(query_kind::SYSTEM_SETTINGS, 0, [0; 4])?;
-    let answer = app.wait(&query)?;
-    let scheme = answer
-        .data
-        .as_deref()
-        .and_then(|data| data.get(..4))
-        .and_then(|word| <[u8; 4]>::try_from(word).ok())
-        .map(u32::from_le_bytes);
-    Ok(scheme == Some(color_scheme::DARK))
 }

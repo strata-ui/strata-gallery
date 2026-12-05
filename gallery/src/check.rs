@@ -8,7 +8,7 @@ use strata_ui::{App, Application, Key, Style};
 use crate::gallery::{Gallery, Msg};
 use crate::options::{Options, STYLES};
 use crate::pages::{self, Page};
-use crate::{APP_ID, APP_NAME, GalleryError, system_dark};
+use crate::{APP_ID, APP_NAME, GalleryError};
 
 /// Frames per page: enough for templates, layout and the visible range of the virtual list.
 const FRAMES: u32 = 4;
@@ -50,8 +50,6 @@ fn combinations(options: &Options) -> Vec<Combination> {
 pub(crate) fn run(options: &Options) -> Result<(), GalleryError> {
     let first = Gallery::new(Page::default(), Style::default(), None);
     let mut app = App::new(APP_ID, APP_NAME, true, first)?;
-    let dark = system_dark(&mut app)?;
-    app.model_mut().system_dark = dark;
     for msg in pages::Msg::open_overlays() {
         app.send(Msg::Page(msg));
     }

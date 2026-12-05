@@ -3,12 +3,14 @@
 
 use strata_ui::ids::{align_items, justify_content, node_type, prop, role};
 use strata_ui::widgets::{divider, navigation_list, radio, radio_group, status_bar, switch, tab};
-use strata_ui::{Application, Element, PropValue, Style, ThemeMode, column, row, window};
+use strata_ui::{
+    Application, Element, PropValue, Style, SystemSettings, ThemeMode, column, row, window,
+};
 
 use crate::APP_NAME;
 use crate::options::STYLES;
 use crate::pages::{self, Page, Pages};
-use crate::ui::{GAP, body, caption, heading, percent, title};
+use crate::ui::{GAP, body, caption, percent, title};
 
 /// The size the window opens with, in logical px.
 const WINDOW_SIZE: [f32; 2] = [1100.0, 720.0];
@@ -25,7 +27,10 @@ pub(crate) enum Msg {
     Navigate(String),
     /// The style picker (the style's name).
     Style(String),
+    /// The dark switch.
     Dark(bool),
+    /// The system's color scheme changed (`SYSTEM_SETTINGS`): dark or not.
+    SystemDark(bool),
     Page(pages::Msg),
 }
 
@@ -37,8 +42,8 @@ pub(crate) struct Gallery {
     /// `Some(true)` for dark, `Some(false)` for light; `None` follows the system until the
     /// switch or `--mode` picks a mode.
     pub(crate) dark: Option<bool>,
-    /// The system's color scheme is dark (`SYSTEM_SETTINGS`); the switch shows it while
-    /// `dark` is `None`.
+    /// The system's color scheme is dark (`SYSTEM_SETTINGS`, after startup and on every
+    /// change); the switch shows it while `dark` is `None`.
     pub(crate) system_dark: bool,
     pages: Pages,
 }
@@ -76,7 +81,7 @@ impl Gallery {
                 column()
                     .px(prop::PADDING_LEFT, GAP)
                     .px(prop::GAP_ROW, 2.0)
-                    .child(heading(APP_NAME, 2, 18.0))
+                    .child(title(APP_NAME))
                     .child(caption("Standard widgets of Strata")),
             )
             .child(navigation)
@@ -174,6 +179,7 @@ impl Application for Gallery {
                 }
             }
             Msg::Dark(on) => self.dark = Some(on),
+            Msg::SystemDark(dark) => self.system_dark = dark,
             Msg::Page(msg) => self.pages.update(msg),
         }
     }
@@ -206,14 +212,17 @@ impl Application for Gallery {
         Some(self.style)
     }
 
+    /// `Auto` while no mode is picked: the core follows the system's color scheme itself.
     fn theme_mode(&self) -> Option<ThemeMode> {
-        self.dark.map(|dark| {
-            if dark {
-                ThemeMode::Dark
-            } else {
-                ThemeMode::Light
-            }
+        Some(match self.dark {
+            None => ThemeMode::Auto,
+            Some(true) => ThemeMode::Dark,
+            Some(false) => ThemeMode::Light,
         })
+    }
+
+    fn on_system_settings(&self, settings: &SystemSettings) -> Option<Msg> {
+        Some(Msg::SystemDark(settings.dark))
     }
 }
 
@@ -228,9 +237,11 @@ mod tests {
         let mut gallery = Gallery::new(Page::Buttons, Style::StrataStandard, None);
         assert_eq!(
             gallery.theme_mode(),
-            None,
+            Some(ThemeMode::Auto),
             "follows the system until a mode is picked"
         );
+        gallery.update(Msg::SystemDark(true));
+        assert!(gallery.is_dark(), "the switch shows the system's scheme");
         gallery.update(Msg::Navigate("lists".into()));
         gallery.update(Msg::Style("Fusion".into()));
         gallery.update(Msg::Dark(true));
@@ -238,6 +249,9 @@ mod tests {
         assert_eq!(gallery.style, Style::Fusion);
         assert_eq!(gallery.dark, Some(true));
         assert_eq!(gallery.theme_mode(), Some(ThemeMode::Dark));
+        gallery.update(Msg::Dark(false));
+        gallery.update(Msg::SystemDark(true));
+        assert!(!gallery.is_dark(), "a picked mode wins over the system's");
         // unknown values change nothing
         gallery.update(Msg::Navigate("nope".into()));
         gallery.update(Msg::Style("System".into()));
