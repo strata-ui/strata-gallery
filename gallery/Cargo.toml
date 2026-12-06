@@ -14,7 +14,7 @@ path = "src/main.rs"
 [dependencies]
 # Layer 2 of the Rust binding. Pinned by commit until the first release of strata (AGENTS.md,
 # "Dependency on strata"); the pin moves forward in its own merge request.
-strata-ui = { git = "https://code.moddingforge.com/strata/strata.git", rev = "3b9b7430f25ac8b94f6fb80c22666f395daf3973" }
+strata-ui = { git = "https://code.moddingforge.com/strata/strata.git", rev = "2b110d48227847b61e8a11ca3207da3e723c979d" }
 
 [lints]
 workspace = true
